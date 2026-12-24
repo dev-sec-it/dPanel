@@ -1,16 +1,15 @@
 {
-  "version": "1.0.97",
-  "release_name": "dPanel Enterprise Production Release v1.0.97",
-  "release_date": "2026-09-25",
+  "version": "1.0.98",
+  "release_name": "dPanel Enterprise Production Release v1.0.98",
+  "release_date": "2026-12-25",
   "changelog": [
-    "Anti-Brute-Force Login Defense: Automatic 5-minute block on 3 wrong credentials, 1-hour block on repeat violations",
-    "Security Center Admin IP Release: Instant IP unban and brute-force attempt reset directly from dashboard",
-    "Access & Operating Records: Live 2000-line audit stream for web traffic and administrative actions",
-    "Unified Version Synchronizer: Consistent version display across sidebar, topbar, and settings",
-    "Database backup & dump modal popup with live gzip (.sql.gz) file downloads",
-    "Kernel-level packet filtering & firewall IP blocking engine (iptables + ufw + Nginx + fail2ban)",
-    "Hardened Nginx rate-limiting zone synchronization with zero-downtime reload",
-    "Zero-Data-Loss safe in-place upgrade engine preserving all databases, sites, and credentials"
+    "Updates run separately from dPanel: backup first, old version back if the new one does not start, and a report at the end",
+    "After an update the web server, PM2 and Node.js apps, containers and websites are checked and restarted if they stopped",
+    "Node.js apps keep running when dPanel restarts",
+    "Security: only a superadmin can start an update; before, no login was needed",
+    "Cron jobs run reliably, never as root, and the last 5000 runs are shown on the Cron page",
+    "Isolated website hosting for the dPanel client: static, Vite, Next.js, Node.js, PHP, Laravel and WordPress",
+    "API keys can be limited to one website, and Settings has a switch that turns the dPanel client off"
   ],
   "download_url": "https://github.com/dev-sec-it/dPanel/releases/latest",
   "min_os_version": "Ubuntu 22.04 LTS, Debian 12, Alpine 3.19+"

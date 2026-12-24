@@ -456,7 +456,8 @@ EOF
     if [ "$INSTALL_MODE" != "upgrade" ]; then
         log_info "Fresh install: installing Apache HTTP Server..."
     else
-        log_info "Upgrade mode: ensuring Apache packages are present..."
+        log_info "Upgrade mode: web server packages stay as they are."
+        WEB_PACKAGES=()
     fi
 
     apt-get update -y -q 2>/dev/null || apt-get update -y || true
@@ -672,6 +673,12 @@ if [ -n "$SRC_DPANELD" ] && [ -n "$SRC_SERVER" ]; then
     # 1. Stop background services if running so the binary files are unlocked
     log_info "Stopping dPanel background services prior to binary deployment..."
     if command -v systemctl &>/dev/null; then
+        # Units of older versions would take the Node.js and PM2 apps down with the daemon.
+        if [ -d /run/systemd/system ]; then
+            mkdir -p /run/systemd/system/dpaneld.service.d
+            printf '[Service]\nKillMode=process\n' > /run/systemd/system/dpaneld.service.d/dpanel-update.conf
+            systemctl daemon-reload 2>/dev/null || true
+        fi
         systemctl stop dpaneld dpanel-server 2>/dev/null || true
     elif command -v rc-service &>/dev/null; then
         rc-service dpaneld stop 2>/dev/null || true
@@ -1414,8 +1421,11 @@ rm -f /etc/nginx/sites-enabled/dpanel-proxy.conf /etc/nginx/sites-available/dpan
 
 # Ensure website root directory permissions
 mkdir -p /www/wwwroot /var/www/html /var/www/dpanel-acme-challenge
-chmod -R 775 /www /www/wwwroot 2>/dev/null || true
-chown -R www-data:www-data /www /www/wwwroot 2>/dev/null || true
+if [ "$INSTALL_MODE" != "upgrade" ]; then
+    # Not on an upgrade: isolated websites belong to a user of their own.
+    chmod -R 775 /www /www/wwwroot 2>/dev/null || true
+    chown -R www-data:www-data /www /www/wwwroot 2>/dev/null || true
+fi
 
 chown -R www-data:www-data /var/www/phpmyadmin /var/www/html /var/www/dpanel-acme-challenge 2>/dev/null || true
 chmod 644 /var/www/phpmyadmin/config.inc.php /var/www/phpmyadmin/sso.php /var/www/phpmyadmin/signon_checker.php /var/www/phpmyadmin/panel_config.php 2>/dev/null || true
@@ -1580,6 +1590,13 @@ ENVEOF
     chmod 600 /etc/dpanel/.env
 fi
 
+# The passwords used above are public (they are in this file). Replace them with random ones.
+# An upgrade leaves the default ones alone, because websites may be using them. Private ones are
+# set again: the MySQL step above has just put the public password back.
+if [ "$INSTALL_MODE" != "upgrade" ] || grep -q '^MYSQL_ADMIN_PASSWORD=' /etc/dpanel/.env; then
+    /usr/local/bin/dpanel-server secure-passwords || log_warn "Database passwords were not replaced. Run: dpanel-server secure-passwords"
+fi
+
 
 
 # ------------------------------------------------------------------------------
@@ -1600,6 +1617,8 @@ User=root
 ExecStart=/usr/local/bin/dpaneld
 Restart=always
 RestartSec=3
+# Node.js and PM2 apps are started by the daemon and must outlive its restarts.
+KillMode=process
 EnvironmentFile=-/etc/dpanel/.env
 StandardOutput=journal
 StandardError=journal
